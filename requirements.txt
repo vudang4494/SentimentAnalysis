@@ -1,0 +1,8 @@
+torch>=2.0.0
+transformers>=4.30.0
+pyvi>=0.1.1
+streamlit>=1.30.0
+datasets>=2.16.0
+accelerate>=0.21.0
+scikit-learn>=1.0.0
+peft>=0.7.0
