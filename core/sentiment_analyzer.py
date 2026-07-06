@@ -1,5 +1,5 @@
 import torch
-from transformers import AutoModelForSequenceClassification, AutoTokenizer, pipeline
+from transformers import AutoModelForSequenceClassification, AutoTokenizer
 from peft import PeftModel
 from pyvi import ViTokenizer
 import os
@@ -9,14 +9,22 @@ class VietnameseSentimentAnalyzer:
     Trình phân tích cảm xúc tiếng Việt sử dụng PhoBERT.
     Mô hình mặc định: wonrax/phobert-base-vietnamese-sentiment
     """
-    def __init__(self, model_name="wonrax/phobert-base-vietnamese-sentiment"):
-        local_lora_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../models/fine_tuned_lora"))
+    def __init__(self, model_name="wonrax/phobert-base-vietnamese-sentiment",
+                 adapter="auto"):
+        """adapter: "auto" = gắn models/fine_tuned_lora nếu tồn tại (hành vi cũ);
+        None/"none" = base model thuần (để benchmark A/B); hoặc path adapter cụ thể."""
+        if adapter == "auto":
+            local_lora_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../models/fine_tuned_lora"))
+        elif adapter in (None, "none"):
+            local_lora_path = ""
+        else:
+            local_lora_path = os.path.abspath(adapter)
         local_model_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../models/fine_tuned_model"))
-        
+
         # use_fast=False is recommended for PhoBERT tokenizers in transformers
         self.tokenizer = AutoTokenizer.from_pretrained(model_name, use_fast=False)
-        
-        if os.path.exists(local_lora_path):
+
+        if local_lora_path and os.path.exists(local_lora_path):
             print(f"Phát hiện LoRA Adapter tại {local_lora_path}. Đang tải mô hình gốc và gắn Adapter...")
             base_model = AutoModelForSequenceClassification.from_pretrained(model_name)
             self.model = PeftModel.from_pretrained(base_model, local_lora_path)
