@@ -1,68 +1,74 @@
-# SentimentAnalysis — Phân tích cảm xúc tiếng Việt (component của STS)
+# SentimentAnalysis — Tier S của pipeline STS (speech → text → sentiment)
 
-Tầng Sentiment cho pipeline STS (speech → text → **sentiment**). 3 nhãn:
-**Tiêu cực / Tích cực / Trung tính** (thứ tự index 0/1/2 theo base model
-`wonrax/phobert-base-vietnamese-sentiment`).
+Phân tích cảm xúc tiếng Việt 3 nhãn: **Tiêu cực / Tích cực / Trung tính**
+(index 0/1/2 theo base model `wonrax/phobert-base-vietnamese-sentiment`, MIT).
 
-**Trạng thái: PROTOTYPE — chưa đạt chuẩn đo lường của product** (xem
-"Vấn đề đã biết"). Chuẩn hóa cấu trúc xong 2026-07-06; việc tiếp theo là
-đo baseline đúng chuẩn rồi mới quyết định giữ/bỏ LoRA adapter.
+**Trạng thái 2026-07-06: đã có baseline chuẩn + gates + service HTTP.**
+Mặc định product = **base model** (không adapter); LoRA `grand-v2` là profile
+domain VSFC (xem "Số đo chuẩn" — quyết định dual-stack như voice-bench).
 
 ## Cấu trúc
 
-- `core/sentiment_analyzer.py` — PhoBERT classifier (pyvi word-segment → tokenize
-  → softmax). **Tự động** gắn LoRA adapter nếu `models/fine_tuned_lora/` tồn tại.
-- `core/hybrid_pipeline.py` — router 2 tầng: PhoBERT (nhanh) → LLM khi
-  confidence < 0.85. **Tier 2 LLM đang là MOCK** (sleep 1.5s + kịch bản cứng).
-- `api/app.py` — demo Streamlit (không phải service HTTP production).
-- `scripts/training/` — tải dataset từ HF + train LoRA; `scripts/evaluation/` —
-  benchmark + verify; `scripts/demo_hybrid.py` — demo router (không phải test).
-- `tests/` — pytest nhanh, không cần model (schema data + khóa contract nhãn).
-- `data/` — CSV lớn gitignore (dựng lại bằng `scripts/training/download_*.py`);
-  version 2 file nhỏ: `test_cases.json` (20 câu), `train_data.json`.
-- `models/` — gitignore (LoRA adapter + 4 checkpoint đang nằm trên disk).
+- `core/sentiment_analyzer.py` — PhoBERT classifier; param `adapter`:
+  `"auto"` (gắn `models/fine_tuned_lora/` nếu có) / `"none"` / path.
+- `api/service.py` — **service Tier S**: `POST /v1/sentiment {text}` →
+  label+confidence+scores+latency; `/health`; 400 text rỗng, 422 thiếu field.
+  Mặc định base; đổi profile: env `SENTIMENT_ADAPTER=auto|none|<path>`.
+- `api/app.py` — demo Streamlit (adapter auto — hành vi cũ).
+- `core/hybrid_pipeline.py` — router 2 tầng; **Tier 2 LLM vẫn là MOCK**.
+- `scripts/` — `training/` (tải data + train LoRA), `evaluation/`
+  (`download_benchmarks.py`, `benchmark_std.py`, `verify_sentiment.py`),
+  `demo_sts_pipeline.py` (end-to-end STT→sentiment qua 2 service).
+- `data/benchmarks/` — bộ test ĐÓNG BĂNG (checksums.sha256): UIT-VSFC official
+  3 split + `ecommerce_test_v1` 667 câu held-out khỏi grand mix.
+- `configs/gates.sentiment.yaml` — quality gates (ngưỡng từ baseline đo thật).
 
 ## Commands
 
 ```bash
 cd SentimentAnalysis
-.venv/bin/python -m pytest -q                              # tests nhanh, không model
-.venv/bin/python -m streamlit run api/app.py               # demo UI
-.venv/bin/python scripts/evaluation/benchmark.py           # accuracy+latency trên 20 câu
-.venv/bin/python scripts/evaluation/verify_model.py        # 3 rules (xem cảnh báo dưới)
-.venv/bin/python scripts/training/download_grand_dataset.py  # dựng lại data/*.csv
-.venv/bin/python scripts/training/train_grand_lora.py      # train LoRA (~5-10 phút)
+.venv/bin/python -m pytest -q                             # 8 tests, không cần model
+.venv/bin/uvicorn api.service:app --port 8388             # service Tier S
+curl -X POST localhost:8388/v1/sentiment -H 'Content-Type: application/json' \
+     -d '{"text": "sản phẩm rất tốt"}'
+
+# Benchmark chuẩn (A/B adapter) + quality gates
+.venv/bin/python scripts/evaluation/benchmark_std.py --adapter none --tag base
+.venv/bin/python scripts/evaluation/benchmark_std.py --adapter auto --tag lora
+.venv/bin/python scripts/evaluation/verify_sentiment.py   # exit 0/1, dùng cho CI
+
+# End-to-end STS (cần voice-bench service :8386 + Tier S :8388 đang chạy)
+.venv/bin/python scripts/demo_sts_pipeline.py audio.wav
 ```
 
-## Số hiện có (CHƯA tin được — đọc kỹ)
+## Số đo chuẩn (2026-07-06, M4 CPU — reports/benchmark_*.json)
 
-- LoRA adapter (checkpoint-600, 2 epochs trên grand dataset 30k): **eval
-  accuracy 67.3% / F1 67.0%** trên test split nội bộ. Số này THẤP và đáng ngờ:
-  chưa so với base model chưa fine-tune (rất có thể base tốt hơn → adapter
-  đang làm hại), và test split có nguy cơ leakage (xem vấn đề 2).
-- benchmark.py trên 20 câu tự viết: n quá nhỏ để kết luận.
+Test set đóng băng; "clean" = bỏ row bị nhiễm vào train mix của adapter
+(UIT-VSFC test bị grand mix cũ hút 2394/3166 row — benchmark tự đo nhiễm).
 
-## Vấn đề đã biết (input cho roadmap Sentiment — thứ tự ưu tiên)
+| Model | VSFC test full | VSFC **clean** (772) | E-commerce held-out (667) | Latency p50 |
+|---|---|---|---|---|
+| **base (mặc định)** | 76.3% / mF1 0.635 | 73.1% | **83.4%** (F1 Tiêu cực **0.874**) | ~30ms |
+| lora grand-v2 | 94.0% / mF1 0.875 | **94.2%** | **61.2%** (F1 Tiêu cực **0.600** ❌) | ~32ms |
 
-1. **Chưa có baseline base-model**: analyzer tự gắn LoRA nếu thư mục tồn tại —
-   chưa từng đo A/B base vs LoRA trên cùng test set chuẩn. Phải đo trước khi
-   dùng adapter (nghi ngờ adapter kéo tụt so với base đã được fine-tune sẵn
-   cho sentiment).
-2. **Grand dataset có leakage + nhiễu nhãn**: cân bằng lớp bằng sample-with-
-   replacement TRƯỚC khi train_test_split → cùng một câu có thể nằm cả train
-   lẫn test (eval acc bị thổi phồng); nguồn minhtoan tự ghi nhận nhãn sai;
-   "Trung tính" suy từ 3 sao là proxy yếu.
-3. **verify_model.py hạ ngưỡng OOD xuống 30% vì data nhãn sai** — sai nguyên
-   tắc product (gate FAIL = điều tra/thay data, KHÔNG nới ngưỡng). Cần bộ OOD
-   sạch thay vì ngưỡng vô nghĩa.
-4. **Eval set 20 câu tự viết** — cần test set chuẩn (UIT-VSFC test split chính
-   thức + bộ đóng băng kiểu manifest_v1 của voice-bench).
-5. **Latency báo mean** — chuẩn product là median/p90 (xem voice-bench).
-6. Tier 2 LLM mock; ngưỡng 0.85 chưa calibrate; license 3 dataset HF chưa
-   verify (xem ATTRIBUTIONS.md).
+**Kết luận (accuracy-first):** adapter là chuyên gia hẹp — thắng áp đảo trong
+domain VSFC (kể cả phần chưa từng thấy: +21 điểm) nhưng **sập nhãn Tiêu cực
+ngoài domain** (bỏ sót khách chê = failure mode tệ nhất). → Default = base;
+adapter = profile opt-in cho domain giáo dục/feedback ngắn. Cả hai đều yếu
+nhãn Trung tính ngoài VSFC — việc của vòng train S2.
 
-## Nguyên tắc kế thừa từ voice-bench (áp dụng từ giờ)
+## Việc còn lại (thứ tự)
 
-Corpus-pooled metrics; latency median/p90 (không mean); gate FAIL = điều tra,
-không nới ngưỡng; eval set đóng băng có checksum; source+license ghi từng
-dataset; seed + versions ghi vào kết quả run; số đo phải có run/report kèm theo.
+1. **S2 — data sạch để train lại**: split TRƯỚC khi oversample (grand mix cũ
+   leakage), BỎ UIT-VSFC test khỏi train pool, bỏ nguồn minhtoan nhãn sai,
+   thêm nguồn Trung tính thật (không phải proxy 3-sao) → mục tiêu: giữ ≥94%
+   VSFC mà không sập e-commerce.
+2. Tier 2 LLM thật thay mock (hoặc bỏ nếu S2 đủ tốt); calibrate ngưỡng 0.85.
+3. License: UIT-VSFC bản gốc là corpus nghiên cứu — chốt điều khoản trước khi
+   publish bất cứ artifact nào (xem ATTRIBUTIONS.md).
+
+## Nguyên tắc kế thừa từ voice-bench
+
+Corpus-pooled metrics; latency median/p90 (không mean); **gate FAIL = điều
+tra, không nới ngưỡng**; test set đóng băng có checksum; đo nhiễm train/test
+trước khi tin số; source+license ghi từng dataset; số đo phải kèm run/report.

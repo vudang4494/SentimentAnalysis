@@ -9,6 +9,7 @@ Gọi (output /v1/asr của voice-bench đưa thẳng vào đây):
   curl -X POST localhost:8388/v1/sentiment -H 'Content-Type: application/json' \
        -d '{"text": "sản phẩm rất tốt"}'
 """
+import os
 import time
 
 from fastapi import FastAPI, HTTPException
@@ -21,7 +22,11 @@ class SentimentRequest(BaseModel):
 
 def _default_analyzer_factory():
     from core.sentiment_analyzer import VietnameseSentimentAnalyzer
-    return VietnameseSentimentAnalyzer()
+    # Mặc định product = BASE model (adapter grand-v2 chuyên VSFC nhưng sập
+    # e-commerce — benchmark 2026-07-06, xem README). Đổi profile qua env:
+    #   SENTIMENT_ADAPTER=auto (gắn models/fine_tuned_lora) | none | <path>
+    adapter = os.environ.get("SENTIMENT_ADAPTER", "none")
+    return VietnameseSentimentAnalyzer(adapter=adapter)
 
 
 def create_app(analyzer_factory=_default_analyzer_factory) -> FastAPI:

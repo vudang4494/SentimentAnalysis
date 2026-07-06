@@ -1,0 +1,28 @@
+# Quality gates cho Tier S (sentiment) — ngưỡng từ baseline ĐO THẬT 2026-07-06
+# (reports/benchmark_base.json, model = wonrax base KHÔNG adapter) + headroom.
+# Nguyên tắc như voice-bench: gate FAIL = điều tra, KHÔNG nới ngưỡng file này.
+# Chạy: .venv/bin/python scripts/evaluation/verify_sentiment.py
+
+profile: "wonrax-base @ mac-mini-m4-cpu"
+adapter: none   # mặc định product = base (adapter grand-v2 sập e-commerce, xem README)
+
+unit_tests:
+  must_pass: true
+
+datasets:
+  uit_vsfc_test.csv:
+    # base đo được: acc 76.28%, macro_f1 0.6346
+    accuracy_min: 0.74
+    macro_f1_min: 0.60
+  ecommerce_test_v1.csv:
+    # base đo được: acc 83.36%, F1 Tiêu cực 0.8742 / Tích cực 0.8770
+    # F1 nhãn Tiêu cực là gate CỨNG: bỏ sót khách chê là failure mode tệ nhất
+    accuracy_min: 0.80
+    f1_min:
+      "Tiêu cực": 0.84
+      "Tích cực": 0.84
+
+latency_ms:
+  # đo được p50 ~30ms / p90 ~35ms trên M4 CPU
+  median_max: 60
+  p90_max: 90
