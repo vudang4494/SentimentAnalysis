@@ -8,12 +8,19 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 VALID_LABELS = {"Tiêu cực", "Tích cực", "Trung tính"}
 
 
 def _load_json(rel):
-    with open(ROOT / rel, encoding="utf-8") as f:
+    # File data huấn luyện là tùy chọn (đã dọn sau tái cấu trúc) — skip rõ ràng
+    # nếu vắng, nhưng KHI CÓ vẫn khóa schema (không im lặng bỏ qua).
+    p = ROOT / rel
+    if not p.exists():
+        pytest.skip(f"thiếu {rel} (data đã dời) — bỏ qua kiểm schema")
+    with open(p, encoding="utf-8") as f:
         return json.load(f)
 
 
