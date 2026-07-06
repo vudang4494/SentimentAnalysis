@@ -6,3 +6,6 @@ datasets>=2.16.0
 accelerate>=0.21.0
 scikit-learn>=1.0.0
 peft>=0.7.0
+
+# dev
+pytest>=7.0

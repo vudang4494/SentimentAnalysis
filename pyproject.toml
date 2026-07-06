@@ -1,0 +1,9 @@
+[project]
+name = "sentiment-vn"
+version = "0.0.1"
+description = "Phân tích cảm xúc tiếng Việt (PhoBERT + LoRA) — component Sentiment của product STS"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

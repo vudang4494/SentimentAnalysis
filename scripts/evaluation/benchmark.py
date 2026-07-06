@@ -9,7 +9,8 @@ from core.sentiment_analyzer import VietnameseSentimentAnalyzer
 
 def run_benchmark():
     print("Loading benchmark dataset...")
-    data_path = os.path.join(os.path.dirname(__file__), "data", "test_cases.json")
+    # test_cases.json nằm ở data/ gốc repo (trước đây trỏ nhầm scripts/evaluation/data/)
+    data_path = os.path.join(os.path.dirname(__file__), "../../data", "test_cases.json")
     with open(data_path, "r", encoding="utf-8") as f:
         cases = json.load(f)
         
