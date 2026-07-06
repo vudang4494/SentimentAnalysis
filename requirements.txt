@@ -9,3 +9,7 @@ peft>=0.7.0
 
 # dev
 pytest>=7.0
+fastapi>=0.110
+uvicorn>=0.29
+httpx
+requests
