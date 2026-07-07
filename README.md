@@ -73,5 +73,14 @@ streamlit run api/app.py
 ollama run gemma4:e4b
 ```
 
+## 📜 License & Attribution
+
+Code gốc trong repo này: **[MIT](LICENSE)** — © 2026 vudang4494. Ai tái sử dụng
+vui lòng **giữ nguyên notice bản quyền và ghi rõ nguồn**.
+
+MIT CHỈ áp cho code gốc. Model & dataset bên thứ ba — **PhoBERT** (wonrax),
+**UIT-VSFC** (license research), **Ollama Gemma** — **giữ license riêng**, xem
+[ATTRIBUTIONS.md](ATTRIBUTIONS.md); MIT ở đây KHÔNG cấp lại quyền cho chúng.
+
 ---
 *Dự án đã được dọn dẹp và tối ưu hóa 100% để vận hành ổn định trong môi trường thực tế.*
