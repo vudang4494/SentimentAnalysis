@@ -10,7 +10,10 @@ __pycache__/
 models/
 logs*/
 
-# Dataset lớn dựng lại được bằng scripts/training/download_*.py
+# Dataset train lớn (data/*.csv ở gốc) KHÔNG version — dựng lại bằng
+# scripts/training/download_*.py. NGOẠI LỆ: data/benchmarks/*.csv là bộ eval
+# đóng băng có chủ đích (nhỏ, kèm checksums.sha256) nên CÓ version để tái lập;
+# lưu ý UIT-VSFC là license research — khi public repo là phát tán lại dataset.
 data/*.csv
 
 # Output chạy benchmark/eval
