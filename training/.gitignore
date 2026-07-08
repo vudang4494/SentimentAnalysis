@@ -1,0 +1,5 @@
+# KHÔNG commit dữ liệu (chứa text UIT-VSFC = corpus nghiên cứu) hay output trung gian
+data/
+*.jsonl
+*.json
+*.log
