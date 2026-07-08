@@ -43,6 +43,22 @@ class VietnameseSentimentAnalyzer:
         # Mapping nhãn theo cấu trúc của mô hình wonrax/phobert-base-vietnamese-sentiment
         self.labels = ["Tiêu cực", "Tích cực", "Trung tính"]
         
+    def num_tokens(self, text: str) -> int:
+        """Đếm token NỘI DUNG PhoBERT (sau ViTokenizer), KHÔNG truncation, KHÔNG
+        gồm special token [CLS]/[SEP].
+
+        Dùng cho long-form: (a) rule LF-TRUNC-1 — mỗi segment ≤ ngưỡng để
+        truncation trong predict() không cắt (predict thêm 2 special → ceiling
+        240 + 2 = 242 < 256, vẫn an toàn); (b) trọng số gộp theo độ dài text —
+        loại special token để +2 hằng số không over-weight segment ngắn. Trả 0
+        nếu rỗng.
+        """
+        if not text or not text.strip():
+            return 0
+        segmented = ViTokenizer.tokenize(text)
+        return len(self.tokenizer(segmented, truncation=False,
+                                  add_special_tokens=False)["input_ids"])
+
     def predict(self, text: str):
         """
         Dự đoán cảm xúc của văn bản.
