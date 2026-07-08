@@ -1,0 +1,158 @@
+# benchmark_rules.yaml — HỢP ĐỒNG chống hallucination số liệu.
+# Mỗi rule: 1 số ĐÃ CÔNG BỐ. verify_benchmark.py sẽ:
+#   (1) đọc verified_metrics.json (do recompute_metrics.py tái tính từ dữ liệu THÔ),
+#   (2) so key -> |giá trị tái tính - claim| <= tol  (lệch = FAIL, sửa số chứ đừng nới tol),
+#   (3) kiểm quality-gate (nếu có),
+#   (4) kiểm mỗi doc liệt kê CÓ chứa đúng chuỗi số đó (doc present mới kiểm).
+# Nguyên tắc: KHÔNG số nào trong card/README/report mà không có rule ở đây.
+
+meta:
+  source_of_truth: verified_metrics.json   # sinh bởi recompute_metrics.py
+  note: "Số % = phần trăm (0-100); ratio = 0-1; sci = số mũ. tol theo đơn vị của kind."
+
+docs:                        # đường dẫn tương đối so với thư mục training/ (bỏ qua nếu file không có)
+  hf_card: "../models/lora_clean_v1/README.md"
+  training_readme: "README.md"
+  html_report: "${STS_REPORT_HTML}"        # tùy chọn: export STS_REPORT_HTML=<path .html>
+
+rules:
+  # ---------- SPLIT ----------
+  - {id: split_train_n, key: split.train_n, claim: 7884, kind: count, tol: 0,
+     docs: {hf_card: "7.884", training_readme: "7.884"}}
+  - {id: split_test_n, key: split.test_n, claim: 1971, kind: count, tol: 0,
+     docs: {hf_card: "1.971", training_readme: "1.971", html_report: "1.971"}}
+  - {id: split_id_overlap, key: split.id_overlap, claim: 0, kind: count, tol: 0, gate: {max: 0},
+     docs: {hf_card: "0 trùng id", training_readme: "0 trùng id"}}
+  - {id: split_text_overlap, key: split.text_overlap, claim: 0, kind: count, tol: 0, gate: {max: 0}}
+
+  # ---------- MODEL: BASE ----------
+  - {id: base_acc, key: base.acc, claim: 81.4, kind: percent, tol: 0.1,
+     docs: {hf_card: "81,4%", training_readme: "81,4%", html_report: "81,4%"}}
+  - {id: base_acc_vsfc, key: base.acc_vsfc, claim: 77.3, kind: percent, tol: 0.1,
+     docs: {hf_card: "77,3%", training_readme: "77,3%", html_report: "77,3%"}}
+  - {id: base_acc_apb, key: base.acc_apb, claim: 83.4, kind: percent, tol: 0.1,
+     docs: {hf_card: "83,4%", training_readme: "83,4%", html_report: "83,4%"}}
+  - {id: base_macroF1, key: base.macroF1, claim: 0.650, kind: ratio, tol: 0.005,
+     docs: {hf_card: "0,650", training_readme: "0,650", html_report: "0,650"}}
+  - {id: base_r_neg, key: base.r_neg, claim: 0.69, kind: ratio, tol: 0.01,
+     docs: {hf_card: "0,69", training_readme: "0,69"}}
+  - {id: base_p_neu, key: base.p_neu, claim: 0.15, kind: ratio, tol: 0.01,
+     docs: {hf_card: "0,15"}}
+
+  # ---------- MODEL: LoRA (kết quả chính) ----------
+  - {id: lora_acc, key: lora.acc, claim: 92.0, kind: percent, tol: 0.1, gate: {min: 86.0},
+     docs: {hf_card: "92,0%", training_readme: "92,0%", html_report: "92,0"}}
+  - {id: lora_acc_vsfc, key: lora.acc_vsfc, claim: 91.3, kind: percent, tol: 0.1, gate: {min: 86.0},
+     docs: {hf_card: "91,3%", training_readme: "91,3%", html_report: "91,3"}}
+  - {id: lora_acc_apb, key: lora.acc_apb, claim: 92.3, kind: percent, tol: 0.1,
+     docs: {hf_card: "92,3%", training_readme: "92,3%"}}
+  - {id: lora_macroF1, key: lora.macroF1, claim: 0.782, kind: ratio, tol: 0.005,
+     docs: {hf_card: "0,782", training_readme: "0,782"}}
+  - {id: lora_f1_neg, key: lora.f1_neg, claim: 0.93, kind: ratio, tol: 0.01,
+     docs: {hf_card: "0,93", training_readme: "0,93"}}
+  - {id: lora_f1_pos, key: lora.f1_pos, claim: 0.95, kind: ratio, tol: 0.01,
+     docs: {hf_card: "0,95", training_readme: "0,95"}}
+  - {id: lora_f1_neu, key: lora.f1_neu, claim: 0.47, kind: ratio, tol: 0.01,
+     docs: {hf_card: "0,47", training_readme: "0,47"}}
+  - {id: lora_p_neu, key: lora.p_neu, claim: 0.44, kind: ratio, tol: 0.01,
+     docs: {hf_card: "0,44"}}
+  - {id: lora_r_neu, key: lora.r_neu, claim: 0.51, kind: ratio, tol: 0.01,
+     docs: {hf_card: "0,51"}}
+  - {id: lora_r_neg, key: lora.r_neg, claim: 0.93, kind: ratio, tol: 0.01,
+     docs: {hf_card: "0,93"}}
+
+  # ---------- McNemar ----------
+  - {id: mcnemar_net, key: mcnemar.net, claim: 208, kind: count, tol: 0,
+     docs: {hf_card: "+208", training_readme: "+208"}}
+  - {id: mcnemar_p, key: mcnemar.p, claim: 3.3e-33, kind: sci, tol: 0.3,
+     docs: {hf_card: "3,3e-33", training_readme: "3,3e-33"}}
+
+  # ---------- LÀM SẠCH NHÃN ----------
+  - {id: neu_noise, key: clean.neu_noise_pct, claim: 84.0, kind: percent, tol: 1.0,
+     docs: {hf_card: "84%", training_readme: "84%", html_report: "84%"}}
+  - {id: apb_pos_contam, key: clean.apb_posstar_contam_pct, claim: 24.0, kind: percent, tol: 1.0,
+     docs: {hf_card: "24%", training_readme: "24%", html_report: "24%"}}
+  - {id: neu_stay, key: clean.neu_stay_pct, claim: 16.0, kind: percent, tol: 1.0, docs: {html_report: "16%"}}
+  - {id: neu_neg, key: clean.neu_neg_pct, claim: 75.0, kind: percent, tol: 1.0, docs: {html_report: "75%"}}
+  - {id: apb_consensus, key: clean.apb_pn_consensus_pct, claim: 82.0, kind: percent, tol: 1.0, docs: {html_report: "82%"}}
+  - {id: apb_pos_match, key: clean.apb_posstar_match_pct, claim: 76.0, kind: percent, tol: 1.0, docs: {html_report: "76%"}}
+  - {id: apb_neg_match, key: clean.apb_negstar_match_pct, claim: 98.0, kind: percent, tol: 1.0, docs: {html_report: "98%"}}
+  - {id: apb_neg_contam, key: clean.apb_negstar_contam_pct, claim: 2.0, kind: percent, tol: 0.5, docs: {html_report: "2%"}}
+  - {id: qwen_agree, key: clean.qwen_agree_gemma_pct, claim: 73.0, kind: percent, tol: 1.0, docs: {html_report: "73%"}}
+  - {id: qwen_backs, key: clean.qwen_backs_star_pct, claim: 19.0, kind: percent, tol: 1.0, docs: {html_report: "19%"}}
+  - {id: qwen_drop, key: clean.qwen_drop_pct, claim: 8.0, kind: percent, tol: 1.0, docs: {html_report: "8%"}}
+  - {id: gold_clean_n, key: gold.clean_n, claim: 9855, kind: count, tol: 0, docs: {html_report: "9.855"}}
+  - {id: gold_strict_n, key: gold.strict_n, claim: 8460, kind: count, tol: 0, docs: {html_report: "8.460"}}
+  - {id: data_total_n, key: data.total_n, claim: 10000, kind: count, tol: 0, docs: {html_report: "10.000"}}
+
+  # ---------- SECTION-04 bảng 3 view (base = Tier-1 service) ----------
+  - {id: old_macroF1, key: old.macroF1, claim: 0.625, kind: ratio, tol: 0.005, docs: {html_report: "0,625"}}
+  - {id: clean_macroF1, key: clean.macroF1_full, claim: 0.643, kind: ratio, tol: 0.005, docs: {html_report: "0,643"}}
+  - {id: strict_macroF1, key: strict.macroF1, claim: 0.667, kind: ratio, tol: 0.005, docs: {html_report: "0,667"}}
+  - {id: old_bacc, key: old.bacc, claim: 80.8, kind: percent, tol: 0.1, docs: {html_report: "80,8%"}}
+  - {id: clean_bacc, key: clean.bacc, claim: 81.9, kind: percent, tol: 0.1, docs: {html_report: "81,9%"}}
+  - {id: strict_bacc, key: strict.bacc, claim: 85.8, kind: percent, tol: 0.1, docs: {html_report: "85,8%"}}
+  - {id: strict_argmax, key: clean.strict_argmax_acc, claim: 84.9, kind: percent, tol: 0.1, docs: {html_report: "84,9%"}}
+
+  # ---------- CALIBRATION (base xác suất = phobert_probs) ----------
+  - {id: cal_clean_max, key: cal.clean_max, claim: 85.5, kind: percent, tol: 0.1, docs: {html_report: "85,5%"}}
+  - {id: cal_strict_060, key: cal.strict_at_060, claim: 86.1, kind: percent, tol: 0.1, docs: {html_report: "86,1%"}}
+  - {id: cal_strict_max, key: cal.strict_max, claim: 89.4, kind: percent, tol: 0.1, docs: {html_report: "89,4%"}}
+
+  # ---------- STT (nguồn stt_audit.json, SRH 7794 audio) ----------
+  - {id: stt_wer, key: stt.corpus_wer_pct, claim: 23.3, kind: percent, tol: 0.1, docs: {html_report: "23,3%"}}
+  - {id: stt_cer, key: stt.corpus_cer_pct, claim: 19.4, kind: percent, tol: 0.1, docs: {html_report: "19,4%"}}
+  - {id: stt_mean, key: stt.mean_pct, claim: 24.2, kind: percent, tol: 0.1, docs: {html_report: "24,2%"}}
+  - {id: stt_median, key: stt.median_pct, claim: 21.4, kind: percent, tol: 0.1, docs: {html_report: "21,4%"}}
+  - {id: stt_sub, key: stt.sub_only_pct, claim: 6.3, kind: percent, tol: 0.1, docs: {html_report: "6,3%"}}
+  - {id: stt_trunc, key: stt.trunc_pct, claim: 0.3, kind: percent, tol: 0.1, docs: {html_report: "0,3%"}}
+  - {id: stt_halluc, key: stt.halluc_pct, claim: 0.6, kind: percent, tol: 0.1, docs: {html_report: "0,6%"}}
+  - {id: stt_rtf, key: stt.rtf_med, claim: 0.385, kind: float, tol: 0.005, docs: {html_report: "0,385"}}
+  - {id: neu_fraction, key: gold.neu_fraction_pct, claim: 3.7, kind: percent, tol: 0.2,
+     docs: {hf_card: "3,7%", training_readme: "3,7%", html_report: "3,7%"}}
+
+  # ---------- SỐ CŨ trong HTML report ----------
+  - {id: old_acc_dirty, key: old.acc_dirty_10k, claim: 75.7, kind: percent, tol: 0.3,
+     docs: {html_report: "75,7"}}
+  - {id: clean_argmax, key: clean.argmax_acc, claim: 80.8, kind: percent, tol: 0.1,
+     docs: {html_report: "80,8%"}}
+  - {id: binary_posneg, key: clean.binary_posneg_acc, claim: 93.6, kind: percent, tol: 0.1,
+     docs: {html_report: "93,6%"}}
+  - {id: base_neu_prec_full, key: clean.base_neu_precision, claim: 0.14, kind: ratio, tol: 0.01,
+     docs: {html_report: "0,14"}}
+  - {id: base_pred_neu_total, key: clean.base_pred_neu_total, claim: 1380, kind: count, tol: 0,
+     docs: {html_report: "1.380"}}
+  - {id: base_neu_correct, key: clean.base_neu_correct, claim: 194, kind: count, tol: 0,
+     docs: {html_report: "194"}}
+  - {id: base_neu_dumped, key: clean.base_neu_dumped, claim: 1186, kind: count, tol: 0,
+     docs: {html_report: "1.186"}}
+  - {id: base_cm_neg_neg, key: clean.base_cm_neg_neg, claim: 2893, kind: count, tol: 0,
+     docs: {html_report: "2893"}}
+  - {id: base_cm_pos_pos, key: clean.base_cm_pos_pos, claim: 4872, kind: count, tol: 0,
+     docs: {html_report: "4872"}}
+
+  # ---------- THAM SỐ LoRA (config-derived) ----------
+  - {id: lora_trainable_m, key: lora.trainable_m, claim: 1.48, kind: float, tol: 0.02,
+     docs: {hf_card: "1,48M"}}
+  - {id: lora_trainable_pct, key: lora.trainable_pct, claim: 1.08, kind: percent, tol: 0.02,
+     docs: {hf_card: "1,08%", html_report: "1,08%"}}
+
+# ---------- kiểm nhất quán nội bộ (không cần doc) ----------
+consistency:
+  - id: gold_clean_sum
+    desc: "gold_clean_n = vsfc_keep + apb_consensus + apb_relabel_text + apb_qwen_backs_star"
+    equals: gold.clean_n
+    sum_of: [gold.stat.vsfc_keep, gold.stat.apb_consensus, gold.stat.apb_relabel_text, gold.stat.apb_qwen_backs_star]
+  - id: mcnemar_net_consistency
+    desc: "mcnemar.net = b - c"
+    equals: mcnemar.net
+    diff_of: [mcnemar.b, mcnemar.c]
+
+# ---------- số % CỐ Ý không gate riêng (quét mồ côi bỏ qua) — mỗi số nêu NGUỒN ----------
+orphan_ok:
+  html_report:
+    - 94     # = 100 − 6,3% substitution (dẫn xuất từ stt_refcheck.sub_only)
+    - 23     # = WER 23,3% làm tròn (văn xuôi)
+    - 56.1   # FINAL_report.json pipeline_sentiment.acc (SRH pipeline thật)
+    - 59.4   # FINAL_report.json ceiling_sentiment.acc (text hoàn hảo)
+    - 86     # "mục tiêu 86%" — ngưỡng target, không phải số đo

@@ -45,7 +45,7 @@ export STS_BENCH_DIR=$PWD/training/data          # đặt sent_bench_10k.jsonl �
 .venv/bin/python training/verify_finetune.py
 ```
 
-## Kết quả (held-out 1.971 câu)
+## Kết quả (train 7.884 / held-out 1.971 câu)
 
 | | ACC | **VSFC nhãn-người** | APB | macro-F1 |
 |---|---|---|---|---|
@@ -55,6 +55,27 @@ export STS_BENCH_DIR=$PWD/training/data          # đặt sent_bench_10k.jsonl �
 Per-class LoRA: Tiêu cực F1 0,93 · Tích cực F1 0,95 · Trung tính F1 0,47 (vẫn yếu
 nhất — neutral hiếm 3,7% + mơ hồ). McNemar base vs LoRA: net **+208**, p≈3,3e-33.
 Split không rò rỉ (0 trùng id, 0 trùng text).
+
+## Kiểm chứng số liệu — chống hallucination (chạy TRƯỚC khi công bố)
+
+Mọi con số trong report/card/README phải **tái tính được từ dữ liệu thô**. Cơ chế 3 lớp:
+
+1. `recompute_metrics.py` — chạy lại model (analyzer base+LoRA) + đọc artifact thô →
+   `verified_metrics.json` = **nguồn sự thật DUY NHẤT** (cache preds theo mtime để lần
+   sau nhanh). Nguồn base pred nêu rõ: section 04/05 = Tier-1 service; calibration = phobert_probs.
+2. `benchmark_rules.yaml` — khai báo TỪNG số đã công bố: giá trị + dung sai + quality-gate
+   + doc nào phải chứa chuỗi số đó. Kèm `orphan_ok` (số dẫn xuất/target, nêu nguồn).
+3. `verify_benchmark.py` — đối chiếu recompute ↔ claim ↔ doc + kiểm nhất quán nội bộ +
+   **quét "số mồ côi"** (token % trong doc không khớp claim/orphan_ok nào). Exit 1 nếu lệch.
+
+```bash
+export STS_BENCH_DIR=$PWD/training/data STS_REPORT_HTML=<path .html>
+.venv/bin/python training/recompute_metrics.py    # sinh verified_metrics.json
+.venv/bin/python training/verify_benchmark.py      # exit 0 = mọi số khớp
+```
+
+Nguyên tắc: **FAIL = SỬA SỐ trong doc, KHÔNG nới dung sai.** Không con số nào được viết ra
+ngoài mà không có rule. (Đã bắt & sửa thật: một số WER "VIVOS" bịa không nguồn artifact → gỡ bỏ.)
 
 ## Dữ liệu — KHÔNG kèm trong repo
 
