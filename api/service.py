@@ -35,15 +35,31 @@ def create_app(analyzer_factory=_default_analyzer_factory, asr_fn=None) -> FastA
     analyzer = analyzer_factory()
     # warmup 1 lần để request đầu không dính cold-start
     analyzer.predict("khởi động")
-    # Pipeline end-to-end dùng CHUNG analyzer đã load (STT gọi voice-bench qua
-    # STS_ASR_URL). Chỉ dùng cho /v1/sts; /v1/sentiment vẫn thuần text.
-    # asr_fn inject được để test /v1/sts không cần service ASR sống.
+
+    # Tier 2 opt-in: SENTIMENT_HYBRID bật → nối HybridRouter (conf < threshold thì
+    # đẩy sang Ollama gemma4:e4b), DÙNG CHUNG analyzer đã warm (KHÔNG nạp model lần
+    # 2). Mặc định TẮT = Tier-1-only: nhanh nhất + không phụ thuộc Ollama. Cấu hình:
+    #   SENTIMENT_HYBRID=1  SENTIMENT_HYBRID_THRESHOLD=0.95  SENTIMENT_LLM_MODEL=gemma4:e4b
+    router = None
+    if os.environ.get("SENTIMENT_HYBRID", "").lower() in ("1", "true", "auto", "on"):
+        from core.hybrid_pipeline import HybridSentimentRouter
+        router = HybridSentimentRouter(
+            confidence_threshold=float(os.environ.get("SENTIMENT_HYBRID_THRESHOLD", "0.95")),
+            llm_model_name=os.environ.get("SENTIMENT_LLM_MODEL", "gemma4:e4b"),
+            analyzer=analyzer,  # tái dùng Tier 1 đã load
+        )
+        router.warm_llm()  # nạp trước gemma để Tier 2 đầu không dính cold-load
+
+    # Pipeline end-to-end dùng CHUNG analyzer/router (STT gọi voice-bench qua
+    # STS_ASR_URL). asr_fn inject được để test /v1/sts không cần service ASR sống.
     from core.sts_pipeline import STSPipeline, normalize_for_sentiment
-    pipe = STSPipeline(analyzer=analyzer, asr_fn=asr_fn)
+    pipe = STSPipeline(analyzer=analyzer, router=router, asr_fn=asr_fn)
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "labels": analyzer.labels, "asr_url": pipe.asr_url}
+        return {"status": "ok", "labels": analyzer.labels, "asr_url": pipe.asr_url,
+                "hybrid": router is not None,
+                "threshold": router.threshold if router else None}
 
     @app.post("/v1/sentiment")
     def sentiment(req: SentimentRequest):
@@ -53,12 +69,26 @@ def create_app(analyzer_factory=_default_analyzer_factory, asr_fn=None) -> FastA
         # để /v1/sentiment và /v1/sts cùng một contract text đầu vào.
         norm = normalize_for_sentiment(req.text)
         t0 = time.perf_counter()
+        # Có router (hybrid) thì định tuyến Tier1→Tier2; không thì Tier 1 thuần.
+        if router is not None:
+            r = router.predict(norm)
+            conf = r.get("confidence")
+            return {
+                "label": r["label"],
+                "confidence": round(conf, 4) if conf is not None else None,
+                "scores": {k: round(v, 4) for k, v in (r.get("scores") or {}).items()},
+                "text_normalized": norm,
+                "tier": r.get("tier"),
+                "reasoning": r.get("reasoning"),
+                "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
+            }
         label, conf, scores = analyzer.predict(norm)
         return {
             "label": label,
             "confidence": round(conf, 4),
             "scores": {k: round(v, 4) for k, v in scores.items()},
             "text_normalized": norm,
+            "tier": "Tier 1 (PhoBERT)",
             "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
         }
 

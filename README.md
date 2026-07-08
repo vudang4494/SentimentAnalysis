@@ -73,6 +73,17 @@ streamlit run api/app.py
 ollama run gemma4:e4b
 ```
 
+**Bật Tier 2 trong service** (mặc định service chạy **Tier-1-only** cho nhanh + không phụ thuộc Ollama):
+```bash
+SENTIMENT_HYBRID=1 .venv/bin/uvicorn api.service:app --port 8388
+# tùy chỉnh: SENTIMENT_HYBRID_THRESHOLD=0.95  SENTIMENT_LLM_MODEL=gemma4:e4b
+# hoặc cả stack:  SENTIMENT_HYBRID=1 scripts/stack.sh up   (ở thư mục gốc STS)
+```
+Khi bật: câu conf ≥ 95% chốt ở PhoBERT (~35ms); conf < 95% đẩy sang Gemma (~600–800ms,
+prompt trực tiếp — KHÔNG bắt CoT lê thê nên nhanh ~11× so bản cũ; lỗi Ollama thì
+fallback về nhãn PhoBERT chứ không mù "Trung tính"). Router dùng CHUNG model PhoBERT
+đã load của service, không nạp lần 2.
+
 ## 📜 License & Attribution
 
 Code gốc trong repo này: **[MIT](LICENSE)** — © 2026 vudang4494. Ai tái sử dụng
