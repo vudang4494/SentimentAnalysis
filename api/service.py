@@ -23,10 +23,15 @@ class SentimentRequest(BaseModel):
 
 def _default_analyzer_factory():
     from core.sentiment_analyzer import VietnameseSentimentAnalyzer
-    # Mặc định product = BASE model (adapter grand-v2 chuyên VSFC nhưng sập
-    # e-commerce — benchmark 2026-07-06, xem README). Đổi profile qua env:
-    #   SENTIMENT_ADAPTER=auto (gắn models/fine_tuned_lora) | none | <path>
-    adapter = os.environ.get("SENTIMENT_ADAPTER", "none")
+    # Mặc định product = LoRA trên DATA ĐÃ SẠCH (models/lora_clean_v1): held-out
+    # 92.0%, VSFC nhãn-người 91.3%, macroF1 0.782 — KHÔNG sập e-commerce (khác
+    # adapter grand-v2 cũ đã loại). Chữa base lạm dụng "Trung tính" (neutral
+    # P 0.15→0.44, recall Tiêu cực 0.69→0.93). Đổi profile qua env SENTIMENT_ADAPTER:
+    #   none = base wonrax thuần (rollback / A-B) | auto = models/fine_tuned_lora
+    #   | <path> = adapter khác.
+    _repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    default_adapter = os.path.join(_repo, "models", "lora_clean_v1")
+    adapter = os.environ.get("SENTIMENT_ADAPTER") or default_adapter
     return VietnameseSentimentAnalyzer(adapter=adapter)
 
 
@@ -57,7 +62,11 @@ def create_app(analyzer_factory=_default_analyzer_factory, asr_fn=None) -> FastA
 
     @app.get("/health")
     def health():
+        # adapter = model THẬT đang chạy (None = base thuần). Cho phép gate xuyên
+        # seam khẳng định product serve đúng model đã promote, không âm thầm rơi base.
+        _ad = getattr(analyzer, "active_adapter", None)
         return {"status": "ok", "labels": analyzer.labels, "asr_url": pipe.asr_url,
+                "adapter": os.path.basename(_ad) if _ad else None,
                 "hybrid": router is not None,
                 "threshold": router.threshold if router else None}
 

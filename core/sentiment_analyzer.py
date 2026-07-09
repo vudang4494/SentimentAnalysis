@@ -24,15 +24,21 @@ class VietnameseSentimentAnalyzer:
         # use_fast=False is recommended for PhoBERT tokenizers in transformers
         self.tokenizer = AutoTokenizer.from_pretrained(model_name, use_fast=False)
 
+        # active_adapter = adapter THẬT SỰ được nạp (None = base thuần). Dùng cho
+        # /health + gate xuyên seam: bắt trường hợp path adapter sai → âm thầm
+        # rơi về base (nếu không quan sát được thì tưởng đang chạy model tốt).
+        self.active_adapter = None
         if local_lora_path and os.path.exists(local_lora_path):
             print(f"Phát hiện LoRA Adapter tại {local_lora_path}. Đang tải mô hình gốc và gắn Adapter...")
             base_model = AutoModelForSequenceClassification.from_pretrained(model_name)
             self.model = PeftModel.from_pretrained(base_model, local_lora_path)
             self.tokenizer = AutoTokenizer.from_pretrained(local_lora_path, use_fast=False)
+            self.active_adapter = local_lora_path
         elif os.path.exists(local_model_path):
             print(f"Phát hiện mô hình đã Fine-tune tại {local_model_path}. Đang tải...")
             self.model = AutoModelForSequenceClassification.from_pretrained(local_model_path)
             self.tokenizer = AutoTokenizer.from_pretrained(local_model_path, use_fast=False)
+            self.active_adapter = local_model_path
         else:
             print(f"Đang tải mô hình mặc định {model_name} từ HuggingFace...")
             self.model = AutoModelForSequenceClassification.from_pretrained(model_name)

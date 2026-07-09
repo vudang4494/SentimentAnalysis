@@ -2,9 +2,16 @@
 # (reports/benchmark_base.json, model = wonrax base KHÔNG adapter) + headroom.
 # Nguyên tắc như voice-bench: gate FAIL = điều tra, KHÔNG nới ngưỡng file này.
 # Chạy: .venv/bin/python scripts/evaluation/verify_sentiment.py
+#
+# PROMOTE 2026-07-08: product default nay = LoRA data-sạch `models/lora_clean_v1`
+# (held-out ACC 92.0%, VSFC nhãn-người 91.3%, macroF1 0.782, KHÔNG sập ecom;
+# verify riêng: training/verify_finetune.py + recompute_metrics.py, McNemar
+# p≈3.3e-33). Các ngưỡng dưới đây là SÀN CỨNG mọi profile phải vượt (đo trên
+# base wonrax = tệ nhất trong 2 profile); model promote vượt xa sàn này. Rollback
+# base: SENTIMENT_ADAPTER=none.
 
-profile: "wonrax-base @ mac-mini-m4-cpu"
-adapter: none   # mặc định product = base (adapter grand-v2 sập e-commerce, xem README)
+profile: "default=lora_clean_v1 (sàn=wonrax-base) @ mac-mini-m4-cpu"
+adapter: none   # sàn đo trên base thuần; product chạy lora_clean_v1 (env SENTIMENT_ADAPTER)
 
 unit_tests:
   must_pass: true
